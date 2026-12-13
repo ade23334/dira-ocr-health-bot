@@ -1,0 +1,121 @@
+name = "dira-ocr-health-bot"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+# Health check every 15 minutes, and the daily summary email at 05:00 UTC (07:00 in Zambia) for the
+# previous day. The summary schedule must match SUMMARY_CRON in src/index.ts.
+[triggers]
+crons = ["*/15 * * * *", "0 5 * * *"]
+
+# Remembers the last alert so the bot doesn't post the same problem every 15 minutes.
+# Created with:  npx wrangler kv namespace create STATE
+# Without it the bot still runs, but posts on every run while something is wrong.
+[[kv_namespaces]]
+binding = "STATE"
+id = "9f50ec4b5a264f5b9ab6ee39b40591de"
+
+[vars]
+# "sample" = made-up OCR jobs (alerts are labelled SAMPLE DATA). "live" = DIRA's API, below.
+SOURCE = "sample"
+
+# --- DIRA OCR API (used when SOURCE = "live") ---
+DIRA_BASE_URL = "https://crmrdg.vercel.app"
+# {from} and {to} become ISO timestamps for the check window.
+JOBS_PATH = "/api/ocr/jobs?from={from}&to={to}"
+# Optional. Leave empty if DIRA has no OCR health endpoint.
+HEALTH_PATH = ""
+# Header used to send the DIRA_API_TOKEN secret, e.g. "Authorization" (sent as "Bearer <token>") or "X-API-Key".
+DIRA_AUTH_HEADER = "Authorization"
+# If the jobs response wraps the list, the property that holds it (e.g. "data"). Empty = response is the list.
+LIST_PROPERTY = ""
+# Map DIRA's field names to the bot's: {"botField":"diraField"}. Only list the ones that differ.
+FIELD_MAP = "{}"
+# Extra DIRA status values -> succeeded | failed | manual_review. Merged with sensible defaults.
+STATUS_MAP = "{}"
+
+# --- DIRA finance endpoints ---
+# In sample mode all of these use made-up data. In live mode each check runs only once its *_PATH is
+# set; empty = off. All use DIRA_API_TOKEN. {from}/{to} in a path become ISO timestamps. Each also takes
+# <PREFIX>_LIST_PROPERTY (defaults to LIST_PROPERTY), <PREFIX>_FIELD_MAP and <PREFIX>_STATUS_MAP;
+# the README lists the default field names.
+
+# Payments: e.g. "/api/payments?from={from}&to={to}". Pending payments are ignored until they settle.
+PAYMENTS_PATH = ""
+PAYMENTS_FIELD_MAP = "{}"
+PAYMENTS_STATUS_MAP = "{}"
+# PAYGO token issuances: e.g. "/api/tokens?from={from}&to={to}". Never return the token codes themselves.
+TOKENS_PATH = ""
+# OTPs DIRA generated and sent (loan consent, handover): e.g. "/api/otps?from={from}&to={to}".
+# Never return the OTP codes themselves.
+OTPS_PATH = ""
+# Open items in the unallocated payments queue, e.g. "/api/payments/unallocated".
+UNALLOCATED_PATH = ""
+# Refunds not yet processed, e.g. "/api/refunds?status=open".
+REFUNDS_PATH = ""
+# Payment reversals: e.g. "/api/payments/reversals?from={from}&to={to}".
+REVERSALS_PATH = ""
+
+# --- Plain uptime checks (always live). Comma-separated. ---
+UPTIME_URLS = "https://crmrdg.vercel.app/"
+UPTIME_SLOW_MS = "5000"
+
+# --- Thresholds ---
+WINDOW_MINUTES = "60"
+MIN_JOBS_FOR_RATES = "5"
+FAIL_RATE_WARN = "0.10"
+FAIL_RATE_CRITICAL = "0.25"
+REVIEW_RATE_WARN = "0.30"
+P95_DURATION_WARN_MS = "30000"
+CONSECUTIVE_FAILURES_CRITICAL = "5"
+# Warn if no OCR jobs at all for this many minutes during active hours. 0 = off.
+IDLE_ALERT_MINUTES = "0"
+# Active hours in Zambia time (UTC+2), "start-end" in 24h hours.
+ACTIVE_HOURS = "07-18"
+# Payments: warn when this many failed in the window (1 = every failed payment; 0 = off),
+# critical when this share failed (needs MIN_JOBS_FOR_RATES payments) or the last N all failed.
+PAYMENT_FAILURES_WARN = "1"
+PAYMENT_FAIL_RATE_CRITICAL = "0.25"
+PAYMENT_CONSECUTIVE_FAILURES_CRITICAL = "3"
+# Critical when one of these networks sends no payments for this long during active hours. 0 = off.
+# Drop a network from the list if it's normally quiet for an hour at a time.
+PAYMENT_QUIET_MINUTES = "60"
+PAYMENT_QUIET_PROVIDERS = "AIRTEL,MTN,ZAMTEL"
+# PAYGO tokens: warn when this many failed (0 = off), critical at this failure share.
+# The last 3 tokens of one device maker all failing is always critical.
+TOKEN_FAILURES_WARN = "1"
+TOKEN_FAIL_RATE_CRITICAL = "0.25"
+# A paid payment of these types with no token after this many minutes counts as missing (0 = off):
+# warn at 1, critical at TOKEN_GAP_CRITICAL.
+TOKEN_GAP_MINUTES = "10"
+TOKEN_GAP_CRITICAL = "5"
+TOKEN_PAYMENT_TYPES = "LOAN_REPAYMENT"
+# OTPs: warn when this many failed to generate or send (0 = off), critical at this failure share.
+# The last 3 OTPs all failing is always critical (SMS gateway down?).
+OTP_FAILURES_WARN = "1"
+OTP_FAIL_RATE_CRITICAL = "0.25"
+# Unallocated payments: warn at this many open, or when one is older than this many hours. 0 = off.
+UNALLOCATED_WARN = "10"
+UNALLOCATED_MAX_HOURS = "24"
+# Refunds approved but not processed after this many hours. 0 = off.
+REFUND_STUCK_HOURS = "48"
+# Payment reversals in one day (Zambia time). 0 = off.
+REVERSALS_WARN = "5"
+
+# --- Alerts ---
+# Email (via Resend) is the main channel: set the RESEND_API_KEY and ALERT_EMAIL_TO secrets.
+# Sender shown in the inbox. Resend's shared address works without your own domain, but then Resend only
+# delivers to the email address of the Resend account. With a verified domain, use e.g. "DIRA OCR <ocr@yourdomain>".
+ALERT_EMAIL_FROM = "DIRA OCR Bot <onboarding@resend.dev>"
+# Optional extra channel: chat webhook format, slack | discord | generic (Google Chat accepts "slack").
+ALERT_FORMAT = "slack"
+# Repeat an unresolved alert after this many minutes.
+REMIND_MINUTES = "120"
+# Linked from every email: the bot's own dashboard (OCR, payments, OTPs, tokens, refunds, reversals).
+DASHBOARD_URL = "https://dira-ocr-health-bot.dira-ocr-health-bot.workers.dev/dashboard"
+
+# Secrets — set with `npx wrangler secret put <NAME>`, never put them here:
+#   RESEND_API_KEY     API key from resend.com (sends the alert and summary emails)
+#   ALERT_EMAIL_TO     who gets them, comma-separated
+#   ALERT_WEBHOOK_URL  optional chat incoming-webhook URL
+#   ADMIN_TOKEN        protects GET /status, POST /run and POST /summary
+#   DIRA_API_TOKEN     token for DIRA's API (live mode)

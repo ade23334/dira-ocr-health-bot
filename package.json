@@ -1,0 +1,21 @@
+{
+  "name": "dira-ocr-health-bot",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Worker that checks DIRA's OCR service on a schedule and posts alerts to a chat webhook.",
+  "scripts": {
+    "dev": "wrangler dev --test-scheduled",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261201.1",
+    "typescript": "5.9.3",
+    "wrangler": "4.170.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261129.1": true
+  }
+}

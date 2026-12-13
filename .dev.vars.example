@@ -1,0 +1,4 @@
+# Copy to .dev.vars for `npm run dev`. Never commit .dev.vars.
+ADMIN_TOKEN=local-dev-token
+# ALERT_WEBHOOK_URL=https://hooks.slack.com/services/...
+# DIRA_API_TOKEN=
