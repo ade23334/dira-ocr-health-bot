@@ -27,8 +27,8 @@ export function renderPage(report: Report, dashboardUrl: string): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>D2C Telcare — DIRA Health Monitor</title>
 <style>
-:root{--bg:#f7f9fc;--card:#fff;--text:#000;--muted:#4a515c;--line:#d9e0e9;--ok:#0064ff;--warn:#00a3ff;--crit:#003c99;--chip:#ebf3ff}
-@media (prefers-color-scheme:dark){:root{--bg:#10233b;--card:#18324f;--text:#fff;--muted:#ccedff;--line:#35506e;--ok:#00a3ff;--warn:#ccedff;--crit:#d6e6ff;--chip:#0758d8}}
+:root{--bg:#f7f9fc;--card:#fff;--text:#000;--muted:#4a515c;--line:#d9e0e9;--ok:#0064ff;--warn:#00a3ff;--crit:#c62828;--chip:#ebf3ff}
+@media (prefers-color-scheme:dark){:root{--bg:#10233b;--card:#18324f;--text:#fff;--muted:#ccedff;--line:#35506e;--ok:#00a3ff;--warn:#9bd8ff;--crit:#ff9292;--chip:#0758d8}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:960px;margin:0 auto;padding:24px 16px 48px}h1{font-size:22px;margin:0}h2{font-size:16px;margin:0 0 12px}.brand-lockup{display:flex;align-items:center;gap:14px}.brand-logo{width:150px;height:auto;max-height:42px;object-fit:contain;object-position:left center}
 .sub{color:var(--muted);margin:4px 0 20px}.banner{background:var(--chip);border-left:4px solid var(--warn);padding:10px 14px;border-radius:6px;margin-bottom:20px}

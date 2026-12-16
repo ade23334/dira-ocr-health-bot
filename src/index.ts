@@ -3,7 +3,13 @@ import { evaluate } from "./checks.ts";
 import { alertEmail, sendEmail, summaryEmail } from "./email.ts";
 import { renderPage } from "./page.ts";
 import { loadConfig, type Config, type Endpoint, type Env } from "./config.ts";
-import { renderDashboard } from "./dashboard.ts";
+import { isDashboardPage, renderDashboard } from "./dashboard.ts";
+import {
+  clearDashboardCookie, clearLoginFailures, createDashboardCookie, dashboardAuthConfigured,
+  getLoginAttempts, hasDashboardSession, loginAttemptKey, MAX_LOGIN_ATTEMPTS, recordLoginFailure,
+  verifyDashboardCredentials,
+} from "./auth.ts";
+import { renderLoginPage } from "./login.ts";
 import {
   checkUptime, loadLiveHealth, loadLiveJobs, loadLiveOtps, loadLivePayments, loadLiveRefunds, loadLiveReversals, loadLiveTokens, loadLiveUnallocated,
   sampleJobs, sampleOtps, samplePayments, sampleRefunds, sampleReversals, sampleTokens, sampleUnallocated,
@@ -179,31 +185,126 @@ async function isAdminToken(given: string, env: Env): Promise<boolean> {
 
 const authorised = (req: Request, env: Env) => isAdminToken((req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, ""), env);
 
-/** Browser login for the dashboard: any user name, ADMIN_TOKEN as the password. */
-async function browserAuthorised(req: Request, env: Env): Promise<boolean> {
-  const m = /^Basic\s+(.+)$/i.exec(req.headers.get("Authorization") ?? "");
-  if (!m) return false;
-  let decoded: string;
+function safeNext(value: string | null): string {
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/dashboard";
+  const target = new URL(value, "https://d2c.invalid");
+  if (target.origin !== "https://d2c.invalid" || !["/", "/dashboard"].includes(target.pathname)) return "/dashboard";
+  return `${target.pathname}${target.search}`;
+}
+
+function htmlResponse(html: string, status = 200, headers?: HeadersInit): Response {
+  const responseHeaders = new Headers(headers);
+  responseHeaders.set("Cache-Control", "no-store");
+  responseHeaders.set("Content-Type", "text/html; charset=utf-8");
+  return new Response(html, { status, headers: responseHeaders });
+}
+
+function loginRedirect(url: URL, next: string): Response {
+  const loginUrl = new URL("/login", url);
+  loginUrl.searchParams.set("next", safeNext(next));
+  return new Response(null, {
+    status: 302,
+    headers: { "Cache-Control": "no-store", Location: loginUrl.toString() },
+  });
+}
+
+function sameOriginRequest(request: Request, url: URL): boolean {
+  const origin = request.headers.get("Origin");
+  if (!origin) return false;
   try {
-    decoded = atob(m[1]!);
+    return new URL(origin).origin === url.origin;
   } catch {
     return false;
   }
-  return isAdminToken(decoded.slice(decoded.indexOf(":") + 1), env);
 }
 
-/** Failed payments and OTPs for one Zambian day. Public in sample mode; with live data it needs the ADMIN_TOKEN. */
-async function dashboard(req: Request, env: Env, url: URL): Promise<Response> {
-  const cfg = loadConfig(env);
-  if (cfg.source !== "sample" && !(await browserAuthorised(req, env))) {
-    return new Response("Sign in with any user name and the bot's ADMIN_TOKEN as the password.", {
-      status: 401,
-      headers: { "WWW-Authenticate": 'Basic realm="D2C Telcare DIRA dashboard", charset="UTF-8"', "Cache-Control": "no-store" },
-    });
+async function login(req: Request, env: Env, url: URL): Promise<Response> {
+  let next = safeNext(url.searchParams.get("next"));
+  const configured = dashboardAuthConfigured(env);
+  if (req.method === "GET") {
+    if (configured && await hasDashboardSession(req, env)) {
+      return Response.redirect(new URL(next, url).toString(), 303);
+    }
+    return htmlResponse(renderLoginPage(next, null));
   }
+  if (req.method !== "POST") return new Response("Method not allowed", { status: 405, headers: { Allow: "GET, POST" } });
+  if (!sameOriginRequest(req, url)) return new Response("Forbidden", { status: 403, headers: { "Cache-Control": "no-store" } });
+  if (req.headers.get("Content-Type")?.split(";", 1)[0]?.trim().toLowerCase() !== "application/x-www-form-urlencoded") {
+    return new Response("Unsupported media type", { status: 415, headers: { "Cache-Control": "no-store" } });
+  }
+  const contentLength = req.headers.get("Content-Length");
+  if (contentLength && (!/^\d+$/.test(contentLength) || Number(contentLength) > 4096)) {
+    return new Response("Request too large", { status: 413, headers: { "Cache-Control": "no-store" } });
+  }
+  if (!configured) {
+    return new Response("Sign-in is temporarily unavailable.", { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
+  if (!env.STATE) {
+    return new Response("Sign-in is temporarily unavailable.", { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
+
+  let form: FormData;
+  try {
+    form = await req.formData();
+  } catch {
+    return htmlResponse(renderLoginPage(next, "Enter your username and password to continue."), 400);
+  }
+  const username = form.get("username");
+  const password = form.get("password");
+  const requestedNext = form.get("next");
+  next = safeNext(typeof requestedNext === "string" ? requestedNext : url.searchParams.get("next"));
+  if (typeof username !== "string" || typeof password !== "string" || username.length > 254 || password.length > 1024) {
+    return htmlResponse(renderLoginPage(next, "Enter your username and password to continue."), 400);
+  }
+
+  const attemptKey = await loginAttemptKey(req);
+  if (await getLoginAttempts(env, attemptKey) >= MAX_LOGIN_ATTEMPTS) {
+    return htmlResponse(renderLoginPage(next, "Too many sign-in attempts. Try again in 15 minutes."), 429);
+  }
+  if (!(await verifyDashboardCredentials(env, username, password))) {
+    const attempts = await recordLoginFailure(env, attemptKey);
+    const status = attempts >= MAX_LOGIN_ATTEMPTS ? 429 : 401;
+    const message = status === 429
+      ? "Too many sign-in attempts. Try again in 15 minutes."
+      : "The username or password is incorrect.";
+    return htmlResponse(renderLoginPage(next, message), status);
+  }
+
+  await clearLoginFailures(env, attemptKey);
+  const cookie = await createDashboardCookie(env, url.protocol === "https:");
+  return new Response(null, {
+    status: 303,
+    headers: {
+      "Cache-Control": "no-store",
+      Location: new URL(next, url).toString(),
+      "Set-Cookie": cookie,
+    },
+  });
+}
+
+async function logout(req: Request, env: Env, url: URL): Promise<Response> {
+  if (!sameOriginRequest(req, url)) return new Response("Forbidden", { status: 403, headers: { "Cache-Control": "no-store" } });
+  return new Response(null, {
+    status: 303,
+    headers: {
+      "Cache-Control": "no-store",
+      Location: new URL("/login", url).toString(),
+      "Set-Cookie": clearDashboardCookie(url.protocol === "https:"),
+    },
+  });
+}
+
+/** Failed payments and OTPs for one Zambian day. Requires a valid D2C dashboard session. */
+async function dashboard(env: Env, url: URL): Promise<Response> {
+  const cfg = loadConfig(env);
   const now = Date.now();
   const today = zambiaDate(now);
   const day = url.searchParams.get("day") || today;
+  const pageParam = url.searchParams.get("page");
+  const page = isDashboardPage(pageParam) ? pageParam : "overview";
+  if (pageParam && pageParam !== page) {
+    return new Response("Not found", { status: 404 });
+  }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day > today || Number.isNaN(Date.parse(day))) {
     return Response.redirect(new URL("/dashboard", url).toString(), 302);
   }
@@ -216,7 +317,7 @@ async function dashboard(req: Request, env: Env, url: URL): Promise<Response> {
   const latest: Report | null =
     day !== today ? null : latestRaw ? (JSON.parse(latestRaw) as Report) : (await runCheck(env, { notify: false, persist: false })).report;
   const html = renderDashboard({
-    day, today, source: cfg.source, readAt: now,
+    day, today, source: cfg.source, readAt: now, page,
     payments: data.payments, otps: data.otps, jobs: data.jobs, report: data.report,
     latest: latest && { level: latest.level, checkedAt: latest.checkedAt, findings: latest.findings, uptime: latest.uptime },
   });
@@ -248,12 +349,18 @@ export default {
       return json({ service: "d2c-telcare-dira-monitor", ok: true });
     }
 
+    if (url.pathname === "/login") return login(req, env, url);
+
+    if (url.pathname === "/logout" && req.method === "POST") return logout(req, env, url);
+
     if (url.pathname === "/dashboard" && req.method === "GET") {
-      return dashboard(req, env, url);
+      if (!(await hasDashboardSession(req, env))) return loginRedirect(url, `${url.pathname}${url.search}`);
+      return dashboard(env, url);
     }
 
-    // Demo page: a fresh check rendered as HTML. Public only in sample mode, so real OCR figures never are.
+    // Demo page: a fresh check rendered as HTML.
     if (url.pathname === "/" && req.method === "GET") {
+      if (!(await hasDashboardSession(req, env))) return loginRedirect(url, url.pathname);
       const cfg = loadConfig(env);
       if (cfg.source !== "sample") return json({ service: "d2c-telcare-dira-monitor", ok: true });
       const { report } = await runCheck(env, { notify: false, persist: false });

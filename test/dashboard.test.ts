@@ -58,32 +58,48 @@ const base: DashboardData = {
 const pay = (o: Partial<Payment>): Payment => ({ id: "1", reference: "PAY-1", provider: "MTN", status: "succeeded", amount: 100, at: NOW, reason: null, type: "LOAN_REPAYMENT", ...o });
 const job = (o: Partial<Job>): Job => ({ id: "1", reference: "OCR-1", module: "KYC refresh", status: "succeeded", startedAt: NOW, durationMs: 3000, errorCategory: null, retryStatus: null, ...o });
 
-test("dashboard lists every failed payment and OTP of the day, escaped", () => {
-  const html = renderDashboard({
+test("dashboard pages keep payment, OTP and website data focused", () => {
+  const data = {
     ...base,
     payments: [pay({ reference: "PAY-<b>", status: "failed", reason: "Insufficient funds", amount: 250 }), pay({ reference: "PAY-OK" })],
     otps: [otp(0, { status: "failed", reason: "SMS gateway timed out" }), otp(1)],
     latest: {
-      level: "warn", checkedAt: new Date(NOW).toISOString(), findings: [{ check: "payments-failed", level: "warn", message: "1 payment failed" }],
+      level: "warn", checkedAt: new Date(NOW).toISOString(), findings: [
+        { check: "payments-failed", level: "warn", message: "1 payment failed" },
+        { check: "otps-failed", level: "warn", message: "1 OTP failed in the last 60 min; latest for SALE-17785 (HANDOVER): SMS gateway rejected the message" },
+      ],
       uptime: [{ url: "https://crmrdg.vercel.app/", ok: true, status: 200, latencyMs: 420, error: null }],
     },
-  });
-  assert.match(html, /Failed payments <span class="count critical">1<\/span>/);
-  assert.match(html, /PAY-&#60;b&#62;/);
-  assert.doesNotMatch(html, /PAY-OK/); // only failures are listed
-  assert.match(html, /K250\.00/);
-  assert.match(html, /Failed OTPs <span class="count critical">1<\/span>/);
-  assert.match(html, /SMS gateway timed out/);
-  assert.match(html, /Payment outcomes: 1 succeeded, 1 failed/);
-  assert.match(html, /src="\/assets\/d2c-telcare-logo\.png" alt="D2C Telcare"/);
-  assert.match(html, /OTP delivery: 1 sent, 1 failed/);
-  assert.match(html, /System health: 1 online, 0 offline/);
-  assert.match(html, /Payment volume by network/);
-  assert.match(html, /Monitored site response time/);
-  assert.match(html, /class="donut-total" x="56" y="53">100%<\/text>/);
-  assert.match(html, /Right now/);
-  assert.match(html, /<td class="ok">Up \(200\)<\/td>/);
-  assert.doesNotMatch(html, /Sample data/);
+  };
+  const payments = renderDashboard({ ...data, page: "payments" });
+  const otps = renderDashboard({ ...data, page: "otps" });
+  const overview = renderDashboard({ ...data, page: "overview" });
+  const websites = renderDashboard({ ...data, page: "websites" });
+
+  assert.match(payments, /Failed payments <span class="count critical">1<\/span>/);
+  assert.match(payments, /PAY-&#60;b&#62;/);
+  assert.doesNotMatch(payments, /PAY-OK/);
+  assert.match(payments, /K250\.00/);
+  assert.match(payments, /Payment outcomes: 1 succeeded, 1 failed/);
+  assert.match(payments, /Payment volume by network/);
+  assert.match(payments, /src="\/assets\/d2c-telcare-logo\.png" alt="D2C Telcare"/);
+  assert.doesNotMatch(payments, /<section class="card" id="otps"/);
+
+  assert.match(otps, /Failed OTPs <span class="count critical">1<\/span>/);
+  assert.match(otps, /SMS gateway timed out/);
+  assert.match(otps, /OTP delivery: 1 sent, 1 failed/);
+  assert.match(otps, /<td>Loan Consent<\/td>/);
+  assert.doesNotMatch(otps, /Payment outcomes/);
+  assert.doesNotMatch(otps, /Token outcomes by provider/);
+
+  assert.match(overview, /System health: 1 online, 0 offline/);
+  assert.match(overview, /class="donut-total" x="56" y="53">100%<\/text>/);
+  assert.match(overview, /Right now/);
+  assert.match(overview, /<li class="warn">1 OTP failed in the last 60 min; latest for SALE-17785 \(HANDOVER\): SMS gateway rejected the message<\/li>/);
+  assert.match(overview, /\.attention li\.warn\{border-color:var\(--warn\)\}/);
+
+  assert.match(websites, /Monitored site response time/);
+  assert.match(websites, /<td class="ok">Up \(200\)<\/td>/);
 });
 
 test("dashboard shows OCR, tokens, queues and reversals with overview tiles", () => {
@@ -94,33 +110,76 @@ test("dashboard shows OCR, tokens, queues and reversals with overview tiles", ()
     unallocated: [{ reference: "U-1", provider: "MTN", amount: 50, at: NOW - 30 * 3_600_000, reason: "Unknown account reference" }],
     refunds: [], reversals: [{ reference: "PAY-3", amount: 90, at: NOW - MIN, reason: "Clerical error" }],
   }, T);
-  const html = renderDashboard({
+  const data = {
     ...base, report, payments: [p],
     jobs: [job({ reference: "OCR-BAD", status: "failed", errorCategory: "Blurry image" }), job({ reference: "OCR-REV", status: "manual_review" }), job({})],
-  });
-  // Tiles: failed tokens + PAY-7 has no token = 2 token problems; 1 overdue unallocated; 1 reversal.
-  assert.match(html, /href="#tokens"><div class="v critical">2<\/div><div class="l">Token problems/);
-  assert.match(html, /href="#unallocated"><div class="v critical">1</);
-  assert.match(html, /href="#reversals"><div class="v critical">1</);
-  assert.match(html, /<section class="card" id="ocr"><h2>OCR scans <span class="count critical">1<\/span>/);
-  assert.match(html, /OCR outcomes by module/);
-  assert.match(html, /KYC refresh: 1 succeeded, 1 failed, 1 manual review/);
-  assert.match(html, /Token outcomes by provider/);
-  assert.match(html, /OCR-BAD/);
-  assert.match(html, /OCR-REV/);
-  assert.match(html, /TKN-9/);
-  assert.match(html, /U-1/);
-  assert.match(html, /Clerical error/);
+  };
+  const overview = renderDashboard({ ...data, page: "overview" });
+  const tokens = renderDashboard({ ...data, page: "tokens" });
+  const ocr = renderDashboard({ ...data, page: "ocr" });
+  const queues = renderDashboard({ ...data, page: "queues" });
+
+  assert.match(overview, /href="\/dashboard\?page=queues"><div class="v critical">1<\/div><div class="l">Unallocated, overdue/);
+  assert.match(overview, /href="\/dashboard\?page=queues"><div class="v critical">1<\/div><div class="l">Reversals/);
+  assert.doesNotMatch(overview, /class="tile[^"]*" href="\/dashboard\?page=(?:otps|tokens)/);
+
+  assert.match(tokens, /Token outcomes by provider/);
+  assert.match(tokens, /TKN-9/);
+  assert.doesNotMatch(tokens, /<section class="card" id="otps"/);
+  assert.doesNotMatch(tokens, /<section class="card" id="ocr"/);
+
+  assert.match(ocr, /<section class="card" id="ocr"><h2>OCR scans <span class="count critical">1<\/span>/);
+  assert.match(ocr, /OCR outcomes by module/);
+  assert.match(ocr, /KYC refresh: 1 succeeded, 1 failed, 1 manual review/);
+  assert.match(ocr, /OCR-BAD/);
+  assert.match(ocr, /OCR-REV/);
+  assert.doesNotMatch(ocr, /<section class="card" id="tokens"/);
+
+  assert.match(queues, /U-1/);
+  assert.match(queues, /Clerical error/);
+  assert.doesNotMatch(queues, /<section class="card" id="otps"/);
 });
 
 test("dashboard: not-connected and error states, past days, sample banner", () => {
-  const html = renderDashboard({ ...base, day: "2026-11-30", payments: null, otps: { error: "answered 500" }, source: "sample" });
-  assert.match(html, /Not connected yet.*PAYMENTS_PATH/);
-  assert.match(html, /Couldn't load OTPs: answered 500/);
-  assert.match(html, /Not connected yet.*TOKENS_PATH/);
-  assert.match(html, /whole day/);
-  assert.match(html, /Sample data/);
-  assert.match(html, /shown for today only/);
-  assert.match(html, /href="\/dashboard\?day=2026-11-29"/);
-  assert.doesNotMatch(html, /Right now/);
+  const data = { ...base, day: "2026-11-30", payments: null, otps: { error: "answered 500" }, source: "sample" as const };
+  const overview = renderDashboard({ ...data, page: "overview" });
+  const payments = renderDashboard({ ...data, page: "payments" });
+  const otps = renderDashboard({ ...data, page: "otps" });
+  const tokens = renderDashboard({ ...data, page: "tokens" });
+  const queues = renderDashboard({ ...data, page: "queues" });
+
+  assert.match(payments, /Not connected yet.*PAYMENTS_PATH/);
+  assert.match(otps, /Couldn't load OTPs: answered 500/);
+  assert.match(tokens, /Not connected yet.*TOKENS_PATH/);
+  assert.match(overview, /whole day/);
+  assert.match(overview, /Sample data/);
+  assert.match(queues, /shown for today only/);
+  assert.match(overview, /href="\/dashboard\?page=overview&day=2026-11-29"/);
+  assert.doesNotMatch(overview, /Right now/);
+});
+
+test("dashboard presents OTP purposes as readable delivery cards and includes sidebar navigation", () => {
+  const otps = [
+    ...Array.from({ length: 13 }, (_, i) => otp(i, { purpose: "LOAN_CONSENT" })),
+    ...Array.from({ length: 8 }, (_, i) => otp(i + 13, { purpose: "HANDOVER" })),
+  ];
+  const html = renderDashboard({ ...base, otps, page: "otps" });
+
+  assert.match(html, /class="sidebar-nav"/);
+  assert.match(html, /href="\/dashboard\?page=otps"><svg/);
+  assert.match(html, /href="\/dashboard\?page=tokens"><svg/);
+  assert.match(html, /aria-current="page"/);
+  assert.match(html, /class="hero"/);
+  assert.match(html, /D2C TELCARE · OPERATIONS/);
+  assert.match(html, /Geist:wght@400;500;600;700/);
+  assert.match(html, /--ok:#0064ff;--warn:#00a3ff;--crit:#c62828/);
+  assert.match(html, /OTP delivery/);
+  assert.match(html, /Delivery by purpose/);
+  assert.match(html, /Loan Consent<strong>13 generated · 0 failed<\/strong>/);
+  assert.match(html, /Loan Consent/);
+  assert.match(html, /Handover/);
+  assert.match(html, /Loan Consent: 13 of 13 delivered/);
+  assert.match(html, /Handover: 8 of 8 delivered/);
+  assert.doesNotMatch(html, /LOAN_CONSENT|HANDOVER/);
+  assert.doesNotMatch(html, /<section class="card" id="tokens"/);
 });

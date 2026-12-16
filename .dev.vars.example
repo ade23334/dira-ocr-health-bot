@@ -1,4 +1,7 @@
 # Copy to .dev.vars for `npm run dev`. Never commit .dev.vars.
 ADMIN_TOKEN=local-dev-token
+DASHBOARD_USERNAME=developer
+DASHBOARD_PASSWORD=replace-with-a-long-local-password
+DASHBOARD_SESSION_SECRET=replace-with-at-least-32-random-characters
 # ALERT_WEBHOOK_URL=https://hooks.slack.com/services/...
 # DIRA_API_TOKEN=

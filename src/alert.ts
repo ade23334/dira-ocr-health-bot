@@ -29,8 +29,8 @@ export function formatText(report: Report, kind: AlertKind, dashboardUrl: string
   const lead = headline(report);
   const head =
     kind === "recovery"
-      ? "✅ D2C Telcare | DIRA OCR health: RECOVERED"
-      : `${report.level === "critical" ? "🔴" : "🟠"} D2C Telcare | DIRA ${lead ? areaOf(lead) : "OCR"} problem: ${report.level === "critical" ? "CRITICAL" : "WARNING"}` +
+      ? "🔵 D2C Telcare | DIRA OCR health: RECOVERED"
+      : `${report.level === "critical" ? "🔴" : "🔵"} D2C Telcare | DIRA ${lead ? areaOf(lead) : "OCR"} problem: ${report.level === "critical" ? "CRITICAL" : "WARNING"}` +
         (kind === "reminder" ? " (still unresolved)" : "");
   const lines = [head];
   if (report.source === "sample") lines.push("⚠️ SAMPLE DATA: made-up OCR and finance figures, not real DIRA results.");

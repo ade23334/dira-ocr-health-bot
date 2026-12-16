@@ -104,8 +104,28 @@ or resolved/allocated/reassigned. For example, `REFUNDS_STATUS_MAP = '{"FINANCE_
 breakdowns by network and by purpose, and the latest check's result for today. Pick any day with the
 arrows or the date box; search filters both tables. It reads the day straight from DIRA (or the sample
 data), so nothing has to be stored and past days stay available as long as DIRA keeps them. With sample
-data it's public; with live data the browser asks you to sign in: any user name, `ADMIN_TOKEN` as the
-password.
+data and live data, the dashboard requires a D2C sign-in.
+
+### Dashboard sign-in
+
+The custom `/login` page is branded for D2C Telcare. Configure one shared monitoring-system username
+and password, plus a separate session-signing secret, with Wrangler. These credentials are independent
+of D2C staff accounts and DIRA CRM credentials:
+
+```sh
+npx wrangler secret put DASHBOARD_USERNAME
+npx wrangler secret put DASHBOARD_PASSWORD
+npx wrangler secret put DASHBOARD_SESSION_SECRET
+```
+
+Use a strong password of at least 16 characters and a randomly generated session secret of at least 32
+characters. Do not commit these values or send them in chat. The shared credentials can be rotated by
+updating the Worker secrets; changing the session secret invalidates existing sessions. Sessions are
+HttpOnly, Secure over HTTPS, SameSite=Lax, expire after eight hours, and can be ended with **Sign out**.
+Login failures are throttled to eight per client IP per 15-minute window using the `STATE` KV binding.
+
+The same login is required for `/` and `/dashboard` whether the data source is sample or live. The
+dashboard login is separate from `ADMIN_TOKEN`, which continues to protect operational API routes.
 
 ### Alert repeats
 
@@ -141,6 +161,9 @@ npx wrangler login                       # opens a browser, once
 npx wrangler kv namespace create STATE   # paste the id into wrangler.toml and uncomment the block
 npx wrangler secret put ALERT_WEBHOOK_URL
 npx wrangler secret put ADMIN_TOKEN      # any long random string
+npx wrangler secret put DASHBOARD_USERNAME
+npx wrangler secret put DASHBOARD_PASSWORD
+npx wrangler secret put DASHBOARD_SESSION_SECRET
 npm run deploy
 ```
 

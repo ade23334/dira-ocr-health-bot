@@ -37,7 +37,7 @@ ${t.rows.map((r) => `<tr>${r.map((v, i) => cell(v, i, i === r.length - 1)).join(
   return `<div style="font-weight:700;margin:16px 0 2px">${esc(s.title)}</div>${table(s.facts.map(([k, v]) => row(k, v)).join(""))}${tables.join("")}`;
 }
 
-const COLORS = { ok: "#0064FF", warn: "#00A3FF", critical: "#003C99" } as const;
+const COLORS = { ok: "#0064FF", warn: "#00A3FF", critical: "#C62828" } as const;
 
 /** Simple HTML that renders the same in Gmail, Outlook and phone mail apps (inline styles, tables). */
 function layout(title: string, color: string, body: string, dashboardUrl: string) {

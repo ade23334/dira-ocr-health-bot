@@ -96,6 +96,10 @@ test("alert decisions: new problem, repeat, reminder, recovery", () => {
 test("sample alerts are clearly labelled", () => {
   const r = evaluate({ source: "sample", jobs: jobs({ failed: 6 }), health: null, uptime: [], now: NOW }, T);
   assert.match(formatText(r, "alert", ""), /SAMPLE DATA/);
+  assert.match(formatText(r, "alert", ""), /🔴 D2C Telcare/);
+  assert.doesNotMatch(formatText(r, "alert", ""), /🟠|✅/);
+  const warning = evaluate({ source: "sample", jobs: jobs({ succeeded: 9, failed: 1 }), health: null, uptime: [], now: NOW }, T);
+  assert.match(formatText(warning, "alert", ""), /^🔵 D2C Telcare/);
 });
 
 test("normaliseJob maps field names and statuses, skips unknown rows", () => {

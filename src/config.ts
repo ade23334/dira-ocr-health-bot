@@ -68,6 +68,9 @@ export interface Env {
   REMIND_MINUTES?: string;
   DASHBOARD_URL?: string;
   ADMIN_TOKEN?: string;
+  DASHBOARD_USERNAME?: string;
+  DASHBOARD_PASSWORD?: string;
+  DASHBOARD_SESSION_SECRET?: string;
 }
 
 export interface Thresholds {
