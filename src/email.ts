@@ -27,8 +27,8 @@ function sectionText(s: Section): string[] {
 
 function sectionHtml(s: Section): string {
   const cell = (v: string, i: number, last: boolean) =>
-    `<td style="padding:5px 6px;border-bottom:1px solid #e3e6eb${i === 1 ? ";font-weight:600" : ""}${last ? ";color:#c62828" : ""}">${esc(v)}</td>`;
-  const head = (v: string) => `<th align="left" style="padding:5px 6px;border-bottom:1px solid #e3e6eb;color:#5b6270;font-weight:600">${esc(v)}</th>`;
+    `<td style="padding:5px 6px;border-bottom:1px solid #d9e0e9${i === 1 ? ";font-weight:600" : ""}${last ? ";color:#003c99" : ""}">${esc(v)}</td>`;
+  const head = (v: string) => `<th align="left" style="padding:5px 6px;border-bottom:1px solid #d9e0e9;color:#4a515c;font-weight:600">${esc(v)}</th>`;
   const tables = s.tables.map((t) => `<div style="margin:10px 0 0;color:#5b6270;font-weight:600">${esc(t.caption)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0;border-collapse:collapse;font-size:13px">
 <tr>${t.columns.map(head).join("")}</tr>
@@ -37,25 +37,25 @@ ${t.rows.map((r) => `<tr>${r.map((v, i) => cell(v, i, i === r.length - 1)).join(
   return `<div style="font-weight:700;margin:16px 0 2px">${esc(s.title)}</div>${table(s.facts.map(([k, v]) => row(k, v)).join(""))}${tables.join("")}`;
 }
 
-const COLORS = { ok: "#1a7f37", warn: "#b35900", critical: "#c62828" } as const;
+const COLORS = { ok: "#0064FF", warn: "#00A3FF", critical: "#003C99" } as const;
 
 /** Simple HTML that renders the same in Gmail, Outlook and phone mail apps (inline styles, tables). */
 function layout(title: string, color: string, body: string, dashboardUrl: string) {
-  return `<!doctype html><html><body style="margin:0;padding:0;background:#f4f5f7;font-family:Segoe UI,Arial,sans-serif;color:#16181d">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f7;padding:24px 12px"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:8px;border:1px solid #e3e6eb">
-<tr><td style="padding:18px 22px;border-bottom:4px solid ${color}"><div style="font-size:18px;font-weight:700;color:${color}">${esc(title)}</div></td></tr>
+  return `<!doctype html><html><body style="margin:0;padding:0;background:#f7f9fc;font-family:Geist,'Segoe UI',Arial,sans-serif;color:#000000">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f9fc;padding:24px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:20px;border:1px solid #d9e0e9">
+<tr><td style="padding:18px 22px;border-bottom:4px solid ${color}"><img src="https://d2ctelcare.com/assets/logos/D2C%20Logo-01.png" alt="D2C Telcare" width="150" style="display:block;width:150px;height:auto;margin-bottom:10px"><div style="font-size:18px;font-weight:700;color:${color}">${esc(title)}</div></td></tr>
 <tr><td style="padding:18px 22px;font-size:14px;line-height:1.5">${body}</td></tr>
-${dashboardUrl ? `<tr><td style="padding:0 22px 20px"><a href="${esc(dashboardUrl)}" style="color:#1a56db">Open the DIRA health dashboard</a></td></tr>` : ""}
+${dashboardUrl ? `<tr><td style="padding:0 22px 20px"><a href="${esc(dashboardUrl)}" style="color:#0064ff">Open the D2C Telcare DIRA CRM dashboard</a></td></tr>` : ""}
 </table>
-<p style="font-size:12px;color:#6b7280;margin:12px 0 0">Sent by the DIRA OCR health bot.</p>
+<p style="font-size:12px;color:#6b7280;margin:12px 0 0">Sent by D2C Telcare DIRA monitoring.</p>
 </td></tr></table></body></html>`;
 }
 
 const row = (label: string, value: string) =>
   `<tr><td style="padding:6px 0;color:#5b6270;width:55%">${esc(label)}</td><td style="padding:6px 0;font-weight:600">${esc(value)}</td></tr>`;
 const table = (rows: string) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 4px;border-collapse:collapse">${rows}</table>`;
-const note = (s: string) => `<p style="background:#fff4e5;border-left:4px solid #b35900;padding:8px 12px;margin:0 0 12px">${esc(s)}</p>`;
+const note = (s: string) => `<p style="background:#ebf3ff;border-left:4px solid #00a3ff;padding:8px 12px;margin:0 0 12px">${esc(s)}</p>`;
 const list = (items: string[]) => (items.length ? `<ul style="margin:6px 0 10px;padding-left:20px">${items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>` : "");
 
 /** A problem alert, reminder or all-clear. */
@@ -67,9 +67,9 @@ export function alertEmail(report: Report, kind: AlertKind, dashboardUrl: string
   const area = lead ? areaOf(lead) : "OCR";
   const subject =
     kind === "recovery"
-      ? "DIRA OCR: recovered, all checks back to normal"
-      : `DIRA ${area} ${word.toLowerCase()}${kind === "reminder" ? " (still unresolved)" : ""}: ${lead?.message ?? "problem detected"}`;
-  const heading = kind === "recovery" ? "DIRA health" : `DIRA ${area} problem`;
+      ? "D2C Telcare | DIRA OCR: recovered, all checks back to normal"
+      : `D2C Telcare | DIRA ${area} ${word.toLowerCase()}${kind === "reminder" ? " (still unresolved)" : ""}: ${lead?.message ?? "problem detected"}`;
+  const heading = kind === "recovery" ? "D2C Telcare — DIRA health" : `D2C Telcare — DIRA ${area} problem`;
   const t = report.totals;
   const facts = [
     ["Checked", new Date(report.checkedAt).toLocaleString("en-GB", { timeZone: "Africa/Lusaka", dateStyle: "medium", timeStyle: "short" }) + " (Zambia)"],
@@ -112,7 +112,7 @@ export function summaryEmail(day: string, stats: DayStats | null, ocr: Report, d
   const label = new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   const problems = ocr.findings.length + (stats ? Object.values(stats.uptime).filter((u) => u.up < u.checks).length : 0);
   const verdict = !stats || stats.checks === 0 ? "no checks recorded" : problems === 0 && stats.worstLevel === "ok" ? "all good" : stats.worstLevel === "critical" ? "had problems" : "some warnings";
-  const subject = `DIRA OCR daily summary, ${label}: ${verdict}`;
+  const subject = `D2C Telcare | DIRA OCR daily summary, ${label}: ${verdict}`;
   const color = verdict === "all good" ? COLORS.ok : verdict === "had problems" ? COLORS.critical : COLORS.warn;
 
   const availability = stats
@@ -137,7 +137,7 @@ export function summaryEmail(day: string, stats: DayStats | null, ocr: Report, d
   const sections = financeSections(ocr, "the day", Date.parse(ocr.checkedAt));
 
   const text = [
-    `DIRA OCR daily summary: ${label} (Zambia time)`,
+    `D2C Telcare DIRA OCR daily summary: ${label} (Zambia time)`,
     ocr.source === "sample" ? SAMPLE_NOTE : "",
     "",
     "Website availability",

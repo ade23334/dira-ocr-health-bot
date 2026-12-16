@@ -99,6 +99,41 @@ ${row.review === undefined ? "" : `<span class="bar-segment review" style="width
 <div class="bar-legend"><span><i class="success"></i>Successful</span><span><i class="failure"></i>Failed</span>${rows.some((row) => row.review !== undefined) ? `<span><i class="review"></i>Manual review</span>` : ""}</div></article>`;
 }
 
+function horizontalBars(title: string, rows: { label: string; value: number; detail: string }[]): string {
+  const max = Math.max(1, ...rows.map((row) => row.value));
+  const bars = rows.map((row) => `<div class="horizontal-row">
+<div class="horizontal-label">${esc(row.label)}<strong>${esc(row.detail)}</strong></div>
+<div class="horizontal-track" role="img" aria-label="${esc(`${row.label}: ${row.detail}`)}"><span style="width:${(row.value / max * 100).toFixed(2)}%"></span></div>
+</div>`).join("");
+  return `<article class="chart-card"><h3>${esc(title)}</h3>${bars || `<p class="muted chart-empty">No records for this day</p>`}</article>`;
+}
+
+function latencyChart(title: string, rows: UptimeResult[]): string {
+  const measured = rows.filter((row) => row.latencyMs !== null);
+  if (!measured.length) return `<article class="chart-card"><h3>${esc(title)}</h3><p class="muted chart-empty">No response-time measurements</p></article>`;
+  const width = 320;
+  const height = 120;
+  const padX = 12;
+  const padY = 12;
+  const max = Math.max(1, ...measured.map((row) => row.latencyMs ?? 0));
+  const step = measured.length > 1 ? (width - padX * 2) / (measured.length - 1) : 0;
+  const points = measured.map((row, i) => {
+    const x = padX + i * step;
+    const y = height - padY - ((row.latencyMs ?? 0) / max) * (height - padY * 2);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(" ");
+  const labels = measured.map((row, i) => {
+    const x = padX + i * step;
+    return `<text class="line-label" x="${x}" y="${height - 2}" text-anchor="middle">${esc(row.url.replace(/^https?:\/\//, "").replace(/\/$/, "").slice(0, 14))}</text>`;
+  }).join("");
+  return `<article class="chart-card"><h3>${esc(title)}</h3>
+<svg class="line-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(`${title}: ${measured.map((row) => `${row.url} ${((row.latencyMs ?? 0) / 1000).toFixed(1)} seconds`).join(", ")}`)}">
+<line class="line-grid" x1="${padX}" y1="${height - padY}" x2="${width - padX}" y2="${height - padY}"/>
+<polyline class="line-series" points="${points}"/>
+${points.split(" ").map((point) => { const [x, y] = point.split(","); return `<circle class="line-point" cx="${x}" cy="${y}" r="4"/>`; }).join("")}
+${labels}</svg></article>`;
+}
+
 function charts(data: DashboardData): string {
   const payments = Array.isArray(data.payments) ? data.payments : null;
   const otps = Array.isArray(data.otps) ? data.otps : null;
@@ -129,6 +164,16 @@ function charts(data: DashboardData): string {
       { label: "Sent", value: otps.length - failed, tone: "success" },
       { label: "Failed", value: failed, tone: "failure" },
     ]));
+    const purposeTotals = new Map<string, { total: number; failed: number }>();
+    for (const otp of otps) {
+      const item = purposeTotals.get(otp.purpose) ?? { total: 0, failed: 0 };
+      item.total++;
+      if (otp.status === "failed") item.failed++;
+      purposeTotals.set(otp.purpose, item);
+    }
+    sections.push(horizontalBars("OTP volume by purpose", [...purposeTotals].map(([label, item]) => ({
+      label, value: item.total, detail: `${item.failed} failed / ${item.total}`,
+    })).sort((a, b) => b.value - a.value)));
   }
   if (jobs) {
     const modules = new Map<string, { succeeded: number; failed: number; review: number }>();
@@ -147,6 +192,19 @@ function charts(data: DashboardData): string {
       label, succeeded: outcomes.tokens - outcomes.failed, failed: outcomes.failed,
     }))));
   }
+  if (payments) {
+    const networkTotals = new Map<string, { total: number; failed: number }>();
+    for (const payment of payments) {
+      const item = networkTotals.get(payment.provider) ?? { total: 0, failed: 0 };
+      item.total++;
+      if (payment.status === "failed") item.failed++;
+      networkTotals.set(payment.provider, item);
+    }
+    sections.push(horizontalBars("Payment volume by network", [...networkTotals].map(([label, item]) => ({
+      label, value: item.total, detail: `${item.failed} failed / ${item.total}`,
+    })).sort((a, b) => b.value - a.value)));
+  }
+  if (data.latest?.uptime.length) sections.push(latencyChart("Monitored site response time", data.latest.uptime));
   return sections.length
     ? `<h2 class="section-title">2. Daily patterns</h2><div class="chart-grid">${sections.join("")}</div>`
     : "";
@@ -251,23 +309,24 @@ export function renderDashboard(d: DashboardData): string {
   const reversals = pick("Reversals");
 
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DIRA health dashboard</title>
+<title>D2C Telcare — DIRA health dashboard</title>
 <style>
-:root{--bg:#f7f8fa;--card:#fff;--text:#242a33;--muted:#68717f;--line:#e2e6eb;--ok:#4d8c42;--warn:#a96b17;--crit:#c85c62;--chip:#f1f3f6;--accent:#356f9e}
-@media (prefers-color-scheme:dark){:root{--bg:#111317;--card:#1a1d23;--text:#e8eaee;--muted:#9aa2b1;--line:#2c3038;--ok:#4cc26b;--warn:#f0a040;--crit:#ff6b6b;--chip:#252930}}
-*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+:root{--bg:#f7f9fc;--card:#fff;--text:#000;--muted:#4a515c;--line:#d9e0e9;--ok:#0064ff;--warn:#00a3ff;--crit:#003c99;--chip:#ebf3ff;--accent:#0064ff;--sky:#00a3ff}
+@media (prefers-color-scheme:dark){:root{--bg:#10233b;--card:#18324f;--text:#fff;--muted:#ccedff;--line:#35506e;--ok:#00a3ff;--warn:#ccedff;--crit:#d6e6ff;--chip:#0758d8}}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 "Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+body:before{content:"";display:block;height:4px;background:linear-gradient(90deg,#0064ff 0%,#00a3ff 100%)}
 main{max-width:1200px;margin:0 auto;padding:28px 20px 48px}h1{font-size:24px;line-height:1.2;margin:0;letter-spacing:-.025em}h2{font-size:15px;margin:0 0 12px;display:flex;align-items:center;gap:8px}h3{font-size:13px;margin:16px 0 4px}
 html{scroll-behavior:smooth;scroll-padding-top:12px}@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 .muted{color:var(--muted)}.banner{background:var(--chip);border-left:3px solid var(--warn);padding:10px 14px;border-radius:6px;margin:16px 0}
-.topbar{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}.eyebrow{display:block;color:var(--muted);font-size:10px;font-weight:700;letter-spacing:.11em;margin-bottom:5px}.source-badge{white-space:nowrap;border:1px solid var(--line);border-radius:6px;background:var(--card);padding:6px 10px;color:var(--muted);font-size:11px}.source-badge:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:7px}.source-badge.sample:before{background:var(--warn)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:7px;padding:16px;margin-bottom:14px;box-shadow:0 1px 2px #172b3b08}
+.brand-lockup{display:flex;align-items:center;gap:14px}.brand-logo{width:150px;height:auto;max-height:42px;object-fit:contain;object-position:left center}.topbar{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}.eyebrow{display:block;color:#0064ff;font-size:10px;font-weight:700;letter-spacing:.11em;margin-bottom:5px}.source-badge{white-space:nowrap;border:1px solid var(--line);border-radius:99px;background:var(--chip);padding:6px 10px;color:#0050cc;font-size:11px}.source-badge:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:7px}.source-badge.sample:before{background:var(--warn)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;margin-bottom:14px;box-shadow:0 8px 24px #003c9908}
 .section-title{font-size:15px;margin:22px 0 10px;letter-spacing:-.01em}.section-title:first-of-type{margin-top:22px}
 .ok{color:var(--ok)}.warn{color:var(--warn)}.critical{color:var(--crit)}.status{font-weight:700}
 .count{font-size:13px;padding:1px 9px;border-radius:999px;background:var(--chip)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:8px}.stat .v{font-size:24px;font-weight:700}.stat .l{color:var(--muted);font-size:13px}
 .tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 16px}
 .chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 20px}
-.chart-card{background:var(--card);border:1px solid var(--line);border-radius:7px;padding:15px;min-width:0}
+.chart-card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:15px;min-width:0}
 .chart-card h3{font-size:13px;margin:0 0 12px}.donut-layout{display:flex;align-items:center;gap:16px;min-height:120px}
 .health-context{display:flex;align-items:center;gap:6px;margin:-4px 0 8px;font-size:12px}
 .donut{width:112px;height:112px;flex:none}.donut-track,.chart-segment{fill:none;stroke-width:13}
@@ -282,6 +341,9 @@ html{scroll-behavior:smooth;scroll-padding-top:12px}@media (prefers-reduced-moti
 .bar-segment{height:100%;flex:none}.bar-values{grid-column:2;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
 .bar-legend{display:flex;gap:12px;flex-wrap:wrap;margin-top:14px;color:var(--muted);font-size:11px}.bar-legend span{display:flex;align-items:center;gap:5px}
 .bar-legend i{width:8px;height:8px;border-radius:50%}.chart-empty{margin:12px 0}
+.horizontal-row{margin:10px 0}.horizontal-label{display:flex;justify-content:space-between;gap:12px;font-size:12px;margin-bottom:5px}.horizontal-label strong{color:var(--muted);font-weight:600}
+.horizontal-track{height:10px;border-radius:99px;background:var(--chip);overflow:hidden}.horizontal-track span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#0064ff,#00a3ff)}
+.line-chart{width:100%;height:auto;display:block}.line-grid{stroke:var(--line);stroke-width:1}.line-series{fill:none;stroke:#0064ff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.line-point{fill:#fff;stroke:#00a3ff;stroke-width:3}.line-label{fill:var(--muted);font-size:8px}
 .tile{display:block;background:var(--card);border:1px solid var(--line);border-top:2px solid var(--ok);border-radius:7px;padding:11px 13px;color:inherit;text-decoration:none;transition:border-color .15s,box-shadow .15s}
 .tile:hover{border-color:var(--accent);box-shadow:0 2px 8px #172b3b12}.tile.bad{border-top-color:var(--crit)}.tile.na{border-top-color:#aab2bd}.tile .v{font-size:23px;line-height:1.2;font-weight:700;letter-spacing:-.02em}.tile .l{font-size:12px;color:var(--muted);margin-top:4px}
 .tile:focus-visible,.btn:focus-visible,input:focus-visible{outline:2px solid var(--text);outline-offset:2px}
@@ -294,8 +356,8 @@ table{width:100%;border-collapse:collapse;font-size:12px}th,td{text-align:left;p
 @media(max-width:760px){main{padding:20px 14px 36px}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.data-grid,.chart-grid{grid-template-columns:1fr}}
 @media(max-width:420px){.topbar{align-items:center}.source-badge{font-size:10px;padding:5px 7px}.toolbar{margin:14px 0}.toolbar input[type=search]{flex-basis:100%}.tile{padding:9px 10px}.tile .v{font-size:21px}}
 </style></head><body><main>
-<header class="topbar"><div><span class="eyebrow">OPERATIONS OVERVIEW</span><h1>DIRA Health Dashboard</h1>
-<p class="muted" style="margin:5px 0 0;font-size:13px">${esc(dateLabel(d.day))} (Zambia time) · ${isToday ? `so far, updated ${esc(time(d.readAt))}` : "whole day"}</p></div>
+<header class="topbar"><div class="brand-lockup"><img class="brand-logo" src="/assets/d2c-telcare-logo.png" alt="D2C Telcare"><div><span class="eyebrow">DIRA CRM MONITORING</span><h1>DIRA Health Dashboard</h1>
+<p class="muted" style="margin:5px 0 0;font-size:13px">${esc(dateLabel(d.day))} (Zambia time) · ${isToday ? `so far, updated ${esc(time(d.readAt))}` : "whole day"}</p></div></div>
 <span class="source-badge ${d.source === "sample" ? "sample" : ""}">${d.source === "sample" ? "Sample data" : "Live data"}</span></header>
 <form method="get" action="/dashboard"><nav class="toolbar">
 <a class="btn" href="/dashboard?day=${prev}">‹ ${esc(prev)}</a>

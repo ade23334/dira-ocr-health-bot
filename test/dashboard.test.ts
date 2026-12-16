@@ -31,7 +31,7 @@ test("OTPs: one failure warns; 3 in a row or 25% is critical", () => {
 test("OTP alert email names OTPs in the subject and lists the failure", () => {
   const r = run([otp(0, { status: "failed", purpose: "HANDOVER", reference: "SALE-9", reason: "Invalid phone number" }), otp(1)]);
   const m = alertEmail(r, "alert", "");
-  assert.match(m.subject, /^DIRA OTP warning: 1 OTP failed/);
+  assert.match(m.subject, /^D2C Telcare \| DIRA OTP warning: 1 OTP failed/);
   assert.match(m.text, /Failed OTPs:\n .*SALE-9 {2}HANDOVER {2}Invalid phone number/);
 });
 
@@ -75,8 +75,11 @@ test("dashboard lists every failed payment and OTP of the day, escaped", () => {
   assert.match(html, /Failed OTPs <span class="count critical">1<\/span>/);
   assert.match(html, /SMS gateway timed out/);
   assert.match(html, /Payment outcomes: 1 succeeded, 1 failed/);
+  assert.match(html, /src="\/assets\/d2c-telcare-logo\.png" alt="D2C Telcare"/);
   assert.match(html, /OTP delivery: 1 sent, 1 failed/);
   assert.match(html, /System health: 1 online, 0 offline/);
+  assert.match(html, /Payment volume by network/);
+  assert.match(html, /Monitored site response time/);
   assert.match(html, /class="donut-total" x="56" y="53">100%<\/text>/);
   assert.match(html, /Right now/);
   assert.match(html, /<td class="ok">Up \(200\)<\/td>/);

@@ -1,8 +1,8 @@
 {
-  "name": "dira-ocr-health-bot",
+  "name": "d2c-telcare-dira-monitor",
   "private": true,
   "type": "module",
-  "description": "Cloudflare Worker that checks DIRA's OCR service on a schedule and posts alerts to a chat webhook.",
+  "description": "D2C Telcare Cloudflare Worker that monitors DIRA CRM and its OCR and operational services.",
   "scripts": {
     "dev": "wrangler dev --test-scheduled",
     "deploy": "wrangler deploy",

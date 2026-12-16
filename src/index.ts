@@ -198,7 +198,7 @@ async function dashboard(req: Request, env: Env, url: URL): Promise<Response> {
   if (cfg.source !== "sample" && !(await browserAuthorised(req, env))) {
     return new Response("Sign in with any user name and the bot's ADMIN_TOKEN as the password.", {
       status: 401,
-      headers: { "WWW-Authenticate": 'Basic realm="DIRA dashboard", charset="UTF-8"', "Cache-Control": "no-store" },
+      headers: { "WWW-Authenticate": 'Basic realm="D2C Telcare DIRA dashboard", charset="UTF-8"', "Cache-Control": "no-store" },
     });
   }
   const now = Date.now();
@@ -240,8 +240,12 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
 
+    if (url.pathname === "/assets/d2c-telcare-logo.png" && env.ASSETS) {
+      return env.ASSETS.fetch(req);
+    }
+
     if (url.pathname === "/health") {
-      return json({ service: "dira-ocr-health-bot", ok: true });
+      return json({ service: "d2c-telcare-dira-monitor", ok: true });
     }
 
     if (url.pathname === "/dashboard" && req.method === "GET") {
@@ -251,7 +255,7 @@ export default {
     // Demo page: a fresh check rendered as HTML. Public only in sample mode, so real OCR figures never are.
     if (url.pathname === "/" && req.method === "GET") {
       const cfg = loadConfig(env);
-      if (cfg.source !== "sample") return json({ service: "dira-ocr-health-bot", ok: true });
+      if (cfg.source !== "sample") return json({ service: "d2c-telcare-dira-monitor", ok: true });
       const { report } = await runCheck(env, { notify: false, persist: false });
       return new Response(renderPage(report, cfg.dashboardUrl), {
         headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },

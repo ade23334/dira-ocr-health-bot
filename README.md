@@ -1,6 +1,6 @@
-# DIRA OCR health bot
+# D2C Telcare — DIRA CRM monitor
 
-A Cloudflare Worker that checks DIRA's OCR service, customer payments, PAYGO tokens, unallocated payments,
+A D2C Telcare Cloudflare Worker that monitors DIRA, the CRM system, including DIRA's OCR service, customer payments, PAYGO tokens, unallocated payments,
 refunds and reversals every 15 minutes and emails you when something is wrong, and again when it recovers, plus a summary of the previous day every morning at 07:00 Zambia time.
 It can also post to a chat channel (Slack, Google Chat, Discord or any JSON webhook). It runs on
 Cloudflare, separately from DIRA on Vercel, so it still reports when DIRA itself is down.
@@ -17,12 +17,12 @@ Emails go through [Resend](https://resend.com) (free tier: 100 emails a day).
    ```
 3. Send yourself a test summary:
    ```sh
-   curl -X POST "https://dira-ocr-health-bot.<subdomain>.workers.dev/summary?day=today" -H "Authorization: Bearer $ADMIN_TOKEN"
+   curl -X POST "https://d2c-telcare-dira-monitor.<subdomain>.workers.dev/summary?day=today" -H "Authorization: Bearer $ADMIN_TOKEN"
    ```
 
 Without your own domain, the sender is Resend's shared `onboarding@resend.dev` and Resend only delivers
 to the address you signed up with. To email other people, verify a domain in Resend and set
-`ALERT_EMAIL_FROM` in `wrangler.toml`, e.g. `"DIRA OCR <ocr@yourdomain.com>"`.
+`ALERT_EMAIL_FROM` in `wrangler.toml`, e.g. `"D2C Telcare DIRA Monitor <monitor@yourdomain.com>"`.
 
 **The daily summary** covers the previous Zambian calendar day: website availability (percentage of the
 96 checks that succeeded, average and slowest response), OCR jobs, failure and manual-review rates,
@@ -135,7 +135,7 @@ This is the same shape the OCR Health dashboard uses.
 ## Deploy
 
 ```sh
-cd ocr-health-bot
+cd dira-ocr-health-bot
 npm install
 npx wrangler login                       # opens a browser, once
 npx wrangler kv namespace create STATE   # paste the id into wrangler.toml and uncomment the block
@@ -150,9 +150,9 @@ Cron triggers are included in Cloudflare's free plan.
 
 ```sh
 # Run a check now (add ?notify=0 to skip posting)
-curl -X POST https://dira-ocr-health-bot.<your-subdomain>.workers.dev/run -H "Authorization: Bearer $ADMIN_TOKEN"
+curl -X POST https://d2c-telcare-dira-monitor.<your-subdomain>.workers.dev/run -H "Authorization: Bearer $ADMIN_TOKEN"
 # The latest stored report
-curl https://dira-ocr-health-bot.<your-subdomain>.workers.dev/status -H "Authorization: Bearer $ADMIN_TOKEN"
+curl https://d2c-telcare-dira-monitor.<your-subdomain>.workers.dev/status -H "Authorization: Bearer $ADMIN_TOKEN"
 # Logs
 npx wrangler tail
 ```

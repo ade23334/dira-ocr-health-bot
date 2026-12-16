@@ -1,6 +1,10 @@
-name = "dira-ocr-health-bot"
+name = "d2c-telcare-dira-monitor"
 main = "src/index.ts"
 compatibility_date = "2026-11-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
 
 # Health check every 15 minutes, and the daily summary email at 05:00 UTC (07:00 in Zambia) for the
 # previous day. The summary schedule must match SUMMARY_CRON in src/index.ts.
@@ -104,14 +108,14 @@ REVERSALS_WARN = "5"
 # --- Alerts ---
 # Email (via Resend) is the main channel: set the RESEND_API_KEY and ALERT_EMAIL_TO secrets.
 # Sender shown in the inbox. Resend's shared address works without your own domain, but then Resend only
-# delivers to the email address of the Resend account. With a verified domain, use e.g. "DIRA OCR <ocr@yourdomain>".
-ALERT_EMAIL_FROM = "DIRA OCR Bot <onboarding@resend.dev>"
+# delivers to the email address of the Resend account. With a verified domain, use e.g. "D2C Telcare DIRA Monitor <monitor@yourdomain>".
+ALERT_EMAIL_FROM = "D2C Telcare DIRA Monitor <onboarding@resend.dev>"
 # Optional extra channel: chat webhook format, slack | discord | generic (Google Chat accepts "slack").
 ALERT_FORMAT = "slack"
 # Repeat an unresolved alert after this many minutes.
 REMIND_MINUTES = "120"
 # Linked from every email: the bot's own dashboard (OCR, payments, OTPs, tokens, refunds, reversals).
-DASHBOARD_URL = "https://dira-ocr-health-bot.dira-ocr-health-bot.workers.dev/dashboard"
+DASHBOARD_URL = "https://d2c-telcare-dira-monitor.<subdomain>.workers.dev/dashboard"
 
 # Secrets — set with `npx wrangler secret put <NAME>`, never put them here:
 #   RESEND_API_KEY     API key from resend.com (sends the alert and summary emails)

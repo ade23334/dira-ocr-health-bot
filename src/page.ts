@@ -25,12 +25,12 @@ export function renderPage(report: Report, dashboardUrl: string): string {
   const preview = report.level === "ok" ? "No alert. Everything is within thresholds." : formatText(report, "alert", dashboardUrl);
 
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>OCR Health Bot</title>
+<title>D2C Telcare — DIRA Health Monitor</title>
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--text:#16181d;--muted:#5b6270;--line:#e3e6eb;--ok:#1a7f37;--warn:#b35900;--crit:#c62828;--chip:#eef1f5}
-@media (prefers-color-scheme:dark){:root{--bg:#111317;--card:#1a1d23;--text:#e8eaee;--muted:#9aa2b1;--line:#2c3038;--ok:#4cc26b;--warn:#f0a040;--crit:#ff6b6b;--chip:#252930}}
+:root{--bg:#f7f9fc;--card:#fff;--text:#000;--muted:#4a515c;--line:#d9e0e9;--ok:#0064ff;--warn:#00a3ff;--crit:#003c99;--chip:#ebf3ff}
+@media (prefers-color-scheme:dark){:root{--bg:#10233b;--card:#18324f;--text:#fff;--muted:#ccedff;--line:#35506e;--ok:#00a3ff;--warn:#ccedff;--crit:#d6e6ff;--chip:#0758d8}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:960px;margin:0 auto;padding:24px 16px 48px}h1{font-size:22px;margin:0}h2{font-size:16px;margin:0 0 12px}
+main{max-width:960px;margin:0 auto;padding:24px 16px 48px}h1{font-size:22px;margin:0}h2{font-size:16px;margin:0 0 12px}.brand-lockup{display:flex;align-items:center;gap:14px}.brand-logo{width:150px;height:auto;max-height:42px;object-fit:contain;object-position:left center}
 .sub{color:var(--muted);margin:4px 0 20px}.banner{background:var(--chip);border-left:4px solid var(--warn);padding:10px 14px;border-radius:6px;margin-bottom:20px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:16px}
 .status{font-weight:700;font-size:18px}.ok{color:var(--ok)}.warn{color:var(--warn)}.critical{color:var(--crit)}
@@ -39,7 +39,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 .wrap{overflow-x:auto}pre{white-space:pre-wrap;background:var(--chip);padding:14px;border-radius:8px;margin:0;font:13px/1.5 ui-monospace,Consolas,monospace}
 ul{margin:0;padding-left:20px}a{color:inherit}.btn{display:inline-block;padding:8px 14px;border:1px solid var(--line);border-radius:8px;text-decoration:none;background:var(--card)}
 </style></head><body><main>
-<h1>DIRA health dashboard</h1>
+<div class="brand-lockup"><img class="brand-logo" src="/assets/d2c-telcare-logo.png" alt="D2C Telcare"><h1>DIRA health monitor</h1></div>
 <p class="sub">Checked ${esc(time(Date.parse(report.checkedAt)))} (Zambia time) · last ${report.windowMinutes} minutes · runs every 15 minutes</p>
 ${report.source === "sample" ? `<div class="banner"><strong>Sample data.</strong> The OCR, payment, token, refund and reversal figures are made up, because DIRA doesn't have endpoints for them yet. The website uptime check is real.</div>` : ""}
 <div class="card"><span class="status ${report.level}">${levelLabel}</span>

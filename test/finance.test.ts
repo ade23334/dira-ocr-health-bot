@@ -166,6 +166,7 @@ test("emails, chat text and the web page show each section", () => {
   assert.match(mail.html, /Paid but no token/);
   assert.match(formatText(r, "alert", ""), /Tokens: 11 · 1 failed · 1 paid without a token/);
   const page = renderPage({ ...r, source: "sample" }, "");
+  assert.match(page, /src="\/assets\/d2c-telcare-logo\.png" alt="D2C Telcare"/);
   assert.match(page, /<h2>Payments and other operational checks<\/h2>/);
   assert.ok(page.indexOf("Payments and other operational checks") < page.indexOf("<h2>By module</h2>"));
   assert.match(page, /<h2>Unallocated payments \(now\)<\/h2>/);

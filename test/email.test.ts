@@ -47,13 +47,13 @@ test("day totals count checks, availability, latency and alerts", () => {
 test("alert email: subject names the problem, sample data is labelled, HTML is escaped", () => {
   const r = evaluate({ source: "sample", jobs: jobs({ succeeded: 14, failed: 6 }), health: null, uptime: [up(true)], now: NOW }, T);
   const m = alertEmail(r, "alert", "https://example.test/dash?a=1&b=2");
-  assert.match(m.subject, /^DIRA OCR critical: Failure rate 30%/);
+  assert.match(m.subject, /^D2C Telcare \| DIRA OCR critical: Failure rate 30%/);
   assert.match(m.text, /Sample data/);
   assert.match(m.html, /Sample data/);
   assert.match(m.html, /a=1&#38;b=2/, "URL escaped in HTML");
   assert.doesNotMatch(m.text, /\n{3,}/);
   const rec = alertEmail(r, "recovery", "");
-  assert.equal(rec.subject, "DIRA OCR: recovered, all checks back to normal");
+  assert.equal(rec.subject, "D2C Telcare | DIRA OCR: recovered, all checks back to normal");
   assert.match(alertEmail(r, "reminder", "").subject, /still unresolved/);
 });
 
@@ -64,7 +64,7 @@ test("daily summary: availability %, average and slowest response, OCR totals an
   s = recordCheck(s, evaluate({ source: "live", jobs: [], health: null, uptime: [up(false)], now: NOW }, T), "alert");
   const ocr = evaluate({ source: "live", jobs: jobs({ succeeded: 90, manual_review: 7, failed: 3 }), health: null, uptime: [], now: NOW }, { ...T, windowMinutes: 1440 });
   const m = summaryEmail("2026-12-02", s, ocr, "");
-  assert.equal(m.subject, "DIRA OCR daily summary, Wed, 2 Dec 2026: had problems");
+  assert.equal(m.subject, "D2C Telcare | DIRA OCR daily summary, Wed, 2 Dec 2026: had problems");
   assert.match(m.text, /99\.0% up \(95\/96 checks\), average 0\.5s, slowest 0\.5s/);
   assert.match(m.text, /OCR jobs: 100/);
   assert.match(m.text, /Failed: 3% \(3\)/);

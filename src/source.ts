@@ -30,7 +30,7 @@ export function normaliseJob(raw: Record<string, unknown>, live: LiveSource): Jo
 }
 
 async function fetchJson(url: string, live: LiveSource): Promise<unknown> {
-  const headers: Record<string, string> = { Accept: "application/json", "User-Agent": "dira-ocr-health-bot" };
+  const headers: Record<string, string> = { Accept: "application/json", "User-Agent": "d2c-telcare-dira-monitor" };
   if (live.token) {
     headers[live.authHeader] = live.authHeader.toLowerCase() === "authorization" ? `Bearer ${live.token}` : live.token;
   }
@@ -199,7 +199,7 @@ export async function checkUptime(url: string): Promise<UptimeResult> {
   try {
     const res = await fetch(url, {
       redirect: "follow",
-      headers: { "User-Agent": "dira-ocr-health-bot" },
+      headers: { "User-Agent": "d2c-telcare-dira-monitor" },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     await res.body?.cancel();

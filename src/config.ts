@@ -1,5 +1,6 @@
 export interface Env {
   STATE?: KVNamespace;
+  ASSETS?: Fetcher;
   SOURCE?: string;
   DIRA_BASE_URL?: string;
   JOBS_PATH?: string;
@@ -155,7 +156,7 @@ export interface EmailConfig {
 }
 
 /** Resend's shared sender works without your own domain, but only delivers to the Resend account's address. */
-export const DEFAULT_EMAIL_FROM = "DIRA OCR Bot <onboarding@resend.dev>";
+export const DEFAULT_EMAIL_FROM = "D2C Telcare DIRA Monitor <onboarding@resend.dev>";
 
 function emailConfig(env: Env): EmailConfig | null {
   const apiKey = env.RESEND_API_KEY?.replace(/^﻿/, "").trim();
