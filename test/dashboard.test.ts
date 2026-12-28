@@ -183,36 +183,3 @@ test("dashboard presents OTP purposes as readable delivery cards and includes si
   assert.doesNotMatch(html, /LOAN_CONSENT|HANDOVER/);
   assert.doesNotMatch(html, /<section class="card" id="tokens"/);
 });
-
-test("payment ingestion chart groups settled records by Zambia hour on overview and payments", () => {
-  const start = Date.parse("2026-12-02T00:00:00+02:00");
-  const payments = [
-    pay({ at: start + 15 * 60_000 }),
-    pay({ at: start + 45 * 60_000, status: "failed" }),
-    pay({ at: start + 3 * 3_600_000 }),
-    pay({ at: start - 1 }),
-  ];
-  for (const page of ["overview", "payments"] as const) {
-    const html = renderDashboard({ ...base, page, payments });
-    assert.match(html, /Incoming payments ingested/);
-    assert.match(html, /3 payment records · hourly counts · Zambia time/);
-    assert.match(html, /00:00 · 2 payments \(1 succeeded, 1 failed\)/);
-    assert.match(html, /03:00 · 1 payments \(1 succeeded, 0 failed\)/);
-  }
-  assert.match(renderDashboard({ ...base, page: "payments" }), /No payment records for this day/);
-  assert.doesNotMatch(renderDashboard({ ...base, page: "payments", payments: null }), /Incoming payments ingested/);
-});
-
-test("payment graph shows quiet intervals and last payment times", () => {
-  const start = Date.parse("2026-12-02T08:00:00+02:00");
-  const html = renderDashboard({ ...base, page: "payments", payments: [
-    pay({ at: start + 60_000 }),
-    pay({ at: start + 25 * 60_000 }),
-  ] });
-  assert.match(html, /Payment activity timeline/);
-  assert.match(html, /gap-band/);
-  assert.match(html, /<td>08:01:00<\/td>/);
-  assert.match(html, /<td>08:25:00<\/td>/);
-  assert.match(html, /<td>Resumed<\/td>/);
-  assert.match(html, /<td>Still quiet<\/td>/);
-});

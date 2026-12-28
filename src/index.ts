@@ -1,4 +1,3 @@
-import { hasIncomingPayment, paymentCheckWindow } from "./payment-schedule.ts";
 import { decide, sendAlert, signatureOf, type AlertKind, type AlertState } from "./alert.ts";
 import { evaluate } from "./checks.ts";
 import { alertEmail, sendEmail, summaryEmail } from "./email.ts";
@@ -328,38 +327,6 @@ async function dashboard(env: Env, url: URL): Promise<Response> {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body, null, 2), { status, headers: { "Content-Type": "application/json" } });
 
-/** Check the preceding 15 minutes every five minutes while monitoring is active. */
-async function checkIncomingPayments(env: Env, at: number): Promise<void> {
-  const window = paymentCheckWindow(at);
-  if (!window) return;
-  const cfg = loadConfig(env);
-  const payments = await load(cfg, cfg.live.payments,
-    () => samplePayments(window.from, window.to),
-    () => loadLivePayments(cfg.live, window.from, window.to));
-  if (!Array.isArray(payments)) {
-    console.error("Cannot check incoming payments", payments?.error ?? "PAYMENTS_PATH is not configured");
-    return;
-  }
-  if (hasIncomingPayment(payments, window.from, window.to)) return;
-
-  const report = evaluate({
-    source: cfg.source, jobs: [], payments: [], health: null, uptime: [], now: at,
-  }, { ...cfg.thresholds, windowMinutes: 15, idleAlertMinutes: 0, paymentQuietMinutes: 0 });
-  report.level = "critical";
-  report.findings = [{
-    check: "payments-ingestion-quiet",
-    level: "critical",
-    message: "No incoming payment records were ingested in the last 15 minutes during payment monitoring hours.",
-  }];
-  const channels: Promise<void>[] = [];
-  if (cfg.email) channels.push(sendEmail(cfg.email, alertEmail(report, "alert", cfg.dashboardUrl)));
-  if (cfg.webhookUrl) channels.push(sendAlert(cfg.webhookUrl, cfg.alertFormat, report, "alert", cfg.dashboardUrl));
-  if (!channels.length) console.error("No payment alert channel configured");
-  for (const result of await Promise.allSettled(channels)) {
-    if (result.status === "rejected") console.error("Payment alert delivery failed", result.reason);
-  }
-}
-
 export default {
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     if (controller.cron === SUMMARY_CRON) {
@@ -368,11 +335,7 @@ export default {
       ctx.waitUntil(sendDailySummary(env, yesterday).then(() => undefined));
       return;
     }
-    ctx.waitUntil(checkIncomingPayments(env, controller.scheduledTime));
-    // Keep the existing full health check on its 15-minute cadence.
-    if (Math.floor(controller.scheduledTime / 60_000) % 15 === 0) {
-      ctx.waitUntil(runCheck(env, { notify: true }).then(() => undefined));
-    }
+    ctx.waitUntil(runCheck(env, { notify: true }).then(() => undefined));
   },
 
   async fetch(req: Request, env: Env): Promise<Response> {
