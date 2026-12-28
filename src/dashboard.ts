@@ -1,6 +1,7 @@
 import { kwacha } from "./finance.ts";
 import { financeSections, type Section } from "./sections.ts";
 import type { Finding, Job, Level, Otp, Payment, Report, UptimeResult } from "./types.ts";
+import { renderPaymentTimeline } from "./payment-timeline.ts";
 
 /** A data set for the day: the records, an error message if loading failed, or null when not connected. */
 type Loaded<T> = T[] | { error: string } | null;
@@ -152,6 +153,18 @@ function charts(data: DashboardData, page: DashboardPage): string {
   const otps = Array.isArray(data.otps) ? data.otps : null;
   const jobs = Array.isArray(data.jobs) ? data.jobs : null;
   const sections: string[] = [];
+    if (
+    (page === "overview" || page === "payments") &&
+    payments
+  ) {
+    sections.push(
+      renderPaymentTimeline(
+        payments,
+        data.day,
+        data.readAt
+      )
+    );
+  }
   if ((page === "overview" || page === "websites") && data.latest) {
     const online = data.latest.uptime.filter((site) => site.ok).length;
     const offline = data.latest.uptime.length - online;
