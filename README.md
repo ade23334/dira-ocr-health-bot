@@ -56,7 +56,7 @@ Each run also checks DIRA's money flow:
 | Payments failed | warn | 1 or more in the window (`PAYMENT_FAILURES_WARN`; 0 = off) |
 | Payment failure rate | critical | 25% (`PAYMENT_FAIL_RATE_CRITICAL`, needs at least 5 payments) |
 | Last N payments all failed | critical | 3 in a row (`PAYMENT_CONSECUTIVE_FAILURES_CRITICAL`) |
-| A network sends no payments (webhook down?) | critical | 60 min in active hours, per network in `PAYMENT_QUIET_PROVIDERS` |
+| No incoming payments | critical | 15 minutes without payments during the weekly Zambia schedule, checked every 5 minutes |
 | PAYGO tokens failed | warn | 1 or more (`TOKEN_FAILURES_WARN`) |
 | Token failure rate | critical | 25% (`TOKEN_FAIL_RATE_CRITICAL`) |
 | Last 3 tokens of one device maker all failed | critical | always |
@@ -77,6 +77,19 @@ network or device maker, amount, reason). Customer names, phone numbers and toke
 reference in `paymentReference`. Tokens that failed are reported as failed tokens instead, so a
 payment is never counted twice. Payments without a `type` are skipped.
 
+#### Incoming payment monitoring
+
+The Worker checks for any incoming settled payment record every five minutes during Zambia time.
+
+| Day | Hours |
+|---|---|
+| Monday–Friday | 08:00–17:00 |
+| Saturday | 09:00–13:00 |
+| Sunday | 07:00–10:00 |
+
+Checks run every five minutes, starting with the first full 15-minute window after opening and ending at closing. An alert is sent when the preceding 15 minutes contain no payment records. Alerts repeat every five minutes while that condition persists. Successful and failed settled records both count as ingested. The check uses the payment timestamp returned by DIRA. Pending records are excluded by the existing payment importer.
+
+Live monitoring requires SOURCE = "live" and a configured PAYMENTS_PATH. If the endpoint cannot be read, the Worker logs the error instead of reporting an empty interval. The regular 15-minute health check reports data-loading errors. Sample mode uses synthetic payments and labels alerts as sample data.
 #### Going live
 
 In sample mode all of this runs on made-up data (about 40 payments an hour in the day). For real data,
@@ -101,7 +114,7 @@ or resolved/allocated/reassigned. For example, `REFUNDS_STATUS_MAP = '{"FINANCE_
 ### Payments and OTP dashboard
 
 `/dashboard` shows every failed payment and every failed OTP for one Zambian day, with totals,
-breakdowns by network and by purpose, and the latest check's result for today. Pick any day with the
+breakdowns by network and by purpose, and the latest check's result for today. The overview and Payments page also show hourly counts of ingested payment records, split by success and failure, in Zambia time. The activity timeline highlights gaps of 15 minutes or longer and lists the last payment time, gap duration and whether payments resumed. Pick any day with the
 arrows or the date box; search filters both tables. It reads the day straight from DIRA (or the sample
 data), so nothing has to be stored and past days stay available as long as DIRA keeps them. With sample
 data and live data, the dashboard requires a D2C sign-in.

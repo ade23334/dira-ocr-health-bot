@@ -1,3 +1,4 @@
+import { PAYMENT_QUIET_MS, paymentDayWindow, paymentGaps, paymentMonitoringHours } from "./payment-schedule.ts";
 import { kwacha } from "./finance.ts";
 import { financeSections, type Section } from "./sections.ts";
 import type { Finding, Job, Level, Otp, Payment, Report, UptimeResult } from "./types.ts";
@@ -147,6 +148,90 @@ ${points.split(" ").map((point) => { const [x, y] = point.split(","); return `<c
 ${labels}</svg></article>`;
 }
 
+/** Hourly counts of the settled payment records returned for the selected Zambia day. */
+function paymentMonitoringCard(): string {
+  return `<section class="card" id="payment-monitoring"><h2>Payment monitoring schedule</h2>
+<p class="muted">Zambia time · checks every 5 minutes · alert after 15 minutes without payments</p>
+<div class="wrap"><table><thead><tr><th>Day</th><th>Collection hours</th></tr></thead><tbody>
+${paymentMonitoringHours.map(([day, hours]) => `<tr><td>${esc(day)}</td><td>${esc(hours)}</td></tr>`).join("")}
+</tbody></table></div></section>`;
+}
+function paymentGapTimeline(payments: Payment[], day: string, readAt: number): string {
+  const window = paymentDayWindow(day);
+  const end = Math.min(window.to, readAt);
+  if (end <= window.from) return `<p class="muted">Payment monitoring has not started for this day.</p>`;
+  const gaps = paymentGaps(payments, window.from, end);
+  const x = (at: number) => 30 + (at - window.from) / (window.to - window.from) * 720;
+  const clock = (at: number) => new Date(at).toLocaleTimeString("en-GB", {
+    timeZone: "Africa/Lusaka", hour: "2-digit", minute: "2-digit", second: "2-digit",
+  });
+  const duration = (ms: number) => {
+    const seconds = Math.floor(ms / 1000);
+    return `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
+  };
+  const ticks: string[] = [];
+  for (let at = window.from; at <= window.to; at += 3_600_000) {
+    ticks.push(`<text class="line-label" x="${x(at).toFixed(2)}" y="75" text-anchor="middle">${clock(at).slice(0, 5)}</text>`);
+  }
+  const gapsSvg = gaps.map(g => `<g><title>Gap ${clock(g.from)}–${clock(g.to)} · ${duration(g.to - g.from)}</title>
+<rect class="gap-band" x="${x(g.from).toFixed(2)}" y="18" width="${(x(g.to) - x(g.from)).toFixed(2)}" height="34" rx="2"/>
+<line class="gap-threshold" x1="${x(g.from + PAYMENT_QUIET_MS).toFixed(2)}" x2="${x(g.from + PAYMENT_QUIET_MS).toFixed(2)}" y1="17" y2="53"/></g>`).join("");
+  // Group overlapping marks to keep the SVG small on busy days.
+  const marks = new Map<number, number>();
+  for (const p of payments) {
+    if (p.at < window.from || p.at >= end) continue;
+    const position = Math.round(x(p.at));
+    marks.set(position, (marks.get(position) ?? 0) + 1);
+  }
+  const dots = [...marks].map(([position, count]) => `<line class="payment-mark" x1="${position}" x2="${position}" y1="27" y2="43"><title>${count} payment record(s)</title></line>`).join("");
+  const rows = [...gaps].reverse().map(g => `<tr><td>${g.lastPaymentAt === null ? "None since opening" : clock(g.lastPaymentAt)}</td>
+<td>${clock(g.to)}</td><td>${duration(g.to - g.from)}</td><td>${g.resumedAt !== null ? "Resumed" : end < window.to ? "Still quiet" : "No later payment in window"}</td></tr>`).join("");
+  return `<div class="gap-timeline"><h4>Payment activity timeline</h4>
+<p class="muted">Zambia time · red bands show gaps of 15 minutes or longer</p>
+<svg class="line-chart gap-chart" viewBox="0 0 780 84" role="img" aria-label="Payment activity timeline with ${gaps.length} gaps of 15 minutes or longer">
+<rect class="timeline-track" x="30" y="18" width="720" height="34" rx="3"/>
+<rect class="timeline-observed" x="30" y="18" width="${(x(end) - 30).toFixed(2)}" height="34" rx="3"/>
+${gapsSvg}${dots}${ticks.join("")}</svg>
+<div class="bar-legend"><span><i class="timeline-key-payment"></i>Payment record</span><span><i class="failure"></i>15+ minute gap</span><span><i class="timeline-key-future"></i>Unobserved time</span></div>
+${gaps.length ? `<details open><summary>Payment gaps (${gaps.length})</summary><div class="wrap"><table><thead><tr><th>Last payment</th><th>Gap ended / observed to</th><th>Gap length</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div></details>` : `<p class="muted">No gaps of 15 minutes or longer in the observed window.</p>`}
+</div>`;
+}
+
+function paymentIngestionChart(payments: Payment[], day: string, today: string, readAt: number): string {
+  const start = Date.parse(day + "T00:00:00+02:00");
+  const hourMs = 3_600_000;
+  const hours = day === today ? Math.min(24, Math.max(1, Math.floor((readAt - start) / hourMs) + 1)) : 24;
+  const buckets = Array.from({ length: hours }, () => ({ succeeded: 0, failed: 0 }));
+  for (const payment of payments) {
+    const bucket = buckets[Math.floor((payment.at - start) / hourMs)];
+    if (bucket) bucket[payment.status]++;
+  }
+  const total = buckets.reduce((sum, b) => sum + b.succeeded + b.failed, 0);
+  const max = Math.max(1, ...buckets.map((b) => b.succeeded + b.failed));
+  const baseline = 154;
+  const step = 724 / hours;
+  const barWidth = Math.min(24, step * 0.68);
+  const grid = [0, 0.5, 1].map((fraction) => {
+    const y = baseline - fraction * 120;
+    return `<line class="line-grid" x1="36" x2="760" y1="${y}" y2="${y}"/><text class="line-label" x="28" y="${y + 4}" text-anchor="end">${Math.round(max * fraction)}</text>`;
+  }).join("");
+  const bars = buckets.map((b, hour) => {
+    const x = 36 + step * (hour + 0.5) - barWidth / 2;
+    const successHeight = b.succeeded / max * 120;
+    const failedHeight = b.failed / max * 120;
+    const label = String(hour).padStart(2, "0") + ":00";
+    return `<g><title>${label} · ${b.succeeded + b.failed} payments (${b.succeeded} succeeded, ${b.failed} failed)</title>
+<rect class="ingestion-success" x="${x.toFixed(2)}" y="${(baseline - successHeight).toFixed(2)}" width="${barWidth.toFixed(2)}" height="${successHeight.toFixed(2)}"/>
+<rect class="ingestion-failed" x="${x.toFixed(2)}" y="${(baseline - successHeight - failedHeight).toFixed(2)}" width="${barWidth.toFixed(2)}" height="${failedHeight.toFixed(2)}"/></g>
+${hour % 3 === 0 || hours === 1 ? `<text class="line-label" x="${(x + barWidth / 2).toFixed(2)}" y="174" text-anchor="middle">${label}</text>` : ""}`;
+  }).join("");
+  return `<article class="chart-card ingestion-chart"><h3>Incoming payments ingested</h3>
+<p class="muted">${total} payment records · hourly counts · Zambia time</p>
+${paymentGapTimeline(payments, day, readAt)}
+${total ? `<svg class="line-chart" viewBox="0 0 780 184" role="img" aria-label="Incoming payments ingested by hour, ${total} records">${grid}${bars}</svg>` : `<p class="muted chart-empty">No payment records for this day</p>`}
+<div class="bar-legend"><span><i class="success"></i>Successful</span><span><i class="failure"></i>Failed</span></div></article>`;
+}
+
 function charts(data: DashboardData, page: DashboardPage): string {
   const payments = Array.isArray(data.payments) ? data.payments : null;
   const otps = Array.isArray(data.otps) ? data.otps : null;
@@ -163,6 +248,9 @@ function charts(data: DashboardData, page: DashboardPage): string {
       value: data.latest.uptime.length ? pct(online, data.latest.uptime.length) : "—",
       caption: "available",
     }, `<p class="health-context"><span class="status ${data.latest.level}">${healthLabel}</span><span class="muted">· current monitored sites</span></p>`));
+  }
+  if ((page === "overview" || page === "payments") && payments) {
+    sections.push(paymentIngestionChart(payments, data.day, data.today, data.readAt));
   }
   if (page === "payments" && payments) {
     const failed = payments.filter((payment) => payment.status === "failed").length;
@@ -364,7 +452,7 @@ export function renderDashboard(d: DashboardData): string {
         return `<h2 class="section-title">${pageTitles[page]}</h2><div class="tiles">${overviewTiles}</div>
 ${isToday && d.latest ? latestCard(d.latest) : ""}${pageCharts}`;
       case "payments":
-        return `<h2 class="section-title">${pageTitles[page]}</h2>${pageCharts}<div class="page-grid">${paymentsCard(d.payments)}</div>`;
+        return `<h2 class="section-title">${pageTitles[page]}</h2>${pageCharts}<div class="page-grid">${paymentMonitoringCard()}${paymentsCard(d.payments)}</div>`;
       case "otps":
         return `<h2 class="section-title">${pageTitles[page]}</h2>${pageCharts}<div class="page-grid">${otpsCard(d.otps)}</div>`;
       case "tokens":
@@ -440,6 +528,11 @@ html{scroll-behavior:smooth;scroll-padding-top:12px}@media (prefers-reduced-moti
 .bar-legend i{width:8px;height:8px;border-radius:50%}.chart-empty{margin:12px 0}
 .horizontal-row{margin:10px 0}.horizontal-label{display:flex;justify-content:space-between;gap:12px;font-size:12px;margin-bottom:5px}.horizontal-label strong{color:var(--muted);font-weight:600}
 .horizontal-track{height:10px;border-radius:99px;background:var(--chip);overflow:hidden}.horizontal-track span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#0064ff,#00a3ff)}
+.gap-timeline{margin:16px 0 22px;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.gap-timeline h4{margin:0 0 5px}.gap-timeline details{margin-top:14px}.gap-timeline summary{cursor:pointer;font-weight:600;font-size:13px}
+.gap-chart{max-height:110px}.timeline-track{fill:#cbd5e1}.timeline-observed{fill:#dceee6}.gap-band{fill:#ef9999}.gap-threshold{stroke:#9e1d1d;stroke-width:1.5;stroke-dasharray:3 2}.payment-mark{stroke:#08744c;stroke-width:2}
+.bar-legend .timeline-key-payment{background:#08744c}.bar-legend .timeline-key-future{background:#cbd5e1}
+.ingestion-chart{grid-column:1/-1}.ingestion-chart .line-chart{max-height:260px}.ingestion-success{fill:#16865b}.ingestion-failed{fill:var(--crit)}
 .line-chart{width:100%;height:auto;display:block}.line-grid{stroke:var(--line);stroke-width:1}.line-series{fill:none;stroke:#0064ff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.line-point{fill:#fff;stroke:#00a3ff;stroke-width:3}.line-label{fill:var(--muted);font-size:8px}
 .tile{position:relative;display:flex;min-height:110px;flex-direction:column;justify-content:space-between;gap:15px;overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:var(--radius-m);padding:16px 18px;color:inherit;text-decoration:none;box-shadow:0 14px 36px -32px rgba(13,34,66,.35);transition:transform .18s,border-color .18s,box-shadow .18s}
 .tile:before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:linear-gradient(180deg,#0064ff,#00a3ff);opacity:.85}.tile:hover{transform:translateY(-2px);border-color:#b9d4ff;box-shadow:0 18px 36px -28px rgba(0,80,204,.3)}.tile.bad:before{background:var(--crit)}.tile.na:before{background:#9aa8bb}.tile .v{font-size:clamp(1.8rem,2.4vw,2.4rem);line-height:1;font-weight:600;letter-spacing:-.05em;color:var(--ink)}.tile .v.critical{color:var(--crit)}.tile .l{font-size:10px;color:var(--muted);font-weight:650;letter-spacing:.07em;text-transform:uppercase}

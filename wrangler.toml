@@ -6,10 +6,10 @@ compatibility_date = "2026-11-01"
 directory = "./public"
 binding = "ASSETS"
 
-# Health check every 15 minutes, and the daily summary email at 05:00 UTC (07:00 in Zambia) for the
+# Payment checks every 5 minutes, full health checks every 15 minutes, and the daily summary at 05:00 UTC for the
 # previous day. The summary schedule must match SUMMARY_CRON in src/index.ts.
 [triggers]
-crons = ["*/15 * * * *", "0 5 * * *"]
+crons = ["*/5 * * * *", "0 5 * * *"]
 
 # Remembers the last alert so the bot doesn't post the same problem every 15 minutes.
 # Created with:  npx wrangler kv namespace create STATE
@@ -82,7 +82,9 @@ PAYMENT_FAIL_RATE_CRITICAL = "0.25"
 PAYMENT_CONSECUTIVE_FAILURES_CRITICAL = "3"
 # Critical when one of these networks sends no payments for this long during active hours. 0 = off.
 # Drop a network from the list if it's normally quiet for an hour at a time.
-PAYMENT_QUIET_MINUTES = "60"
+# The five-minute all-payment ingestion check runs on the Zambia weekly schedule in payment-schedule.ts.
+# Disable the older per-network quiet alert to avoid duplicate notifications.
+PAYMENT_QUIET_MINUTES = "0"
 PAYMENT_QUIET_PROVIDERS = "AIRTEL,MTN,ZAMTEL"
 # PAYGO tokens: warn when this many failed (0 = off), critical at this failure share.
 # The last 3 tokens of one device maker all failing is always critical.
